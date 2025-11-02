@@ -63,9 +63,9 @@ def search_students(value, by="id"):
     students = load_students()
     results = []
     for s in students:
-        if by=="id" and s[0]==value:
+        if by == "id" and s[0] == value:
             results.append(s)
-        elif by=="name" and value.lower() in s[1].lower():
+        elif by == "name" and value.lower() in s[1].lower():
             results.append(s)
     return results
 
@@ -75,7 +75,7 @@ def analyze_data():
         st.info("No students found.")
         return
 
-    df = pd.DataFrame(students, columns=["ID","Name","Age","Grade","Marks"])
+    df = pd.DataFrame(students, columns=["ID", "Name", "Age", "Grade", "Marks"])
     df["Marks"] = df["Marks"].astype(int)
     avg_marks = df["Marks"].mean()
     top_student = df.loc[df["Marks"].idxmax()]["Name"]
@@ -94,7 +94,7 @@ def analyze_data():
     # Grade Pie Chart
     st.subheader("Grades Distribution")
     grade_counts = df["Grade"].value_counts().reset_index()
-    grade_counts.columns = ["Grade","Count"]
+    grade_counts.columns = ["Grade", "Count"]
     fig2 = px.pie(grade_counts, names="Grade", values="Count", color="Grade", color_discrete_sequence=px.colors.qualitative.Set3)
     st.plotly_chart(fig2, use_container_width=True)
 
@@ -128,9 +128,8 @@ elif choice == "View Students":
     st.subheader("All Students")
     students = load_students()
     if students:
-        df = pd.DataFrame(students, columns=["ID","Name","Age","Grade","Marks"])
+        df = pd.DataFrame(students, columns=["ID", "Name", "Age", "Grade", "Marks"])
         for _, s in df.iterrows():
-            color = "green" if int(s["Marks"])>=80 else ("orange" if int(s["Marks"])>=50 else "red")
             st.markdown(f"**{s['Name']}** | ID: {s['ID']} | Grade: {s['Grade']} | Marks: {s['Marks']}")
             st.progress(int(s["Marks"]))
             st.markdown("---")
@@ -140,7 +139,7 @@ elif choice == "View Students":
 # ---- SEARCH STUDENT ----
 elif choice == "Search Student":
     st.subheader("Search Student")
-    search_by = st.radio("Search by", ["ID","Name"])
+    search_by = st.radio("Search by", ["ID", "Name"])
     search_value = st.text_input("Enter search value")
     if st.button("Search"):
         if search_value.strip():
@@ -152,30 +151,39 @@ elif choice == "Search Student":
             else:
                 st.info("No matching students found.")
 
-# ---- UPDATE STUDENT ----
 elif choice == "Update Student":
     st.subheader("Update Student")
     student_id = st.text_input("Enter ID of student to update")
+
+    # Step 1: Load student only once
     if st.button("Load Student"):
         students = search_students(student_id, "id")
         if students:
-            s = students[0]
-            st.write("Updating student:", s)
-            with st.form("update_form"):
-                new_id = st.text_input("Student ID", s[0])
-                new_name = st.text_input("Name", s[1])
-                new_age = st.text_input("Age", s[2])
-                new_grade = st.text_input("Grade", s[3])
-                new_marks = st.text_input("Marks", s[4])
-                submitted = st.form_submit_button("Update Student")
-                if submitted:
-                    valid, msg = validate_student(new_id, new_name, new_age, new_grade, new_marks)
-                    if valid:
-                        update_student(student_id, [new_id, new_name, new_age, new_grade, new_marks])
-                    else:
-                        st.error(msg)
+            st.session_state["student_to_edit"] = students[0]
+            st.success(f"Loaded: {students[0][1]} (ID: {students[0][0]})")
         else:
-            st.error("Student ID not found.")
+            st.error("❌ Student ID not found.")
+
+    # Step 2: If a student is loaded, show editable form
+    if "student_to_edit" in st.session_state:
+        s = st.session_state["student_to_edit"]
+
+        with st.form("update_form"):
+            st.text_input("Student ID (unchangeable)", s[0], disabled=True)
+            new_name = st.text_input("Name", s[1])
+            new_age = st.text_input("Age", s[2])
+            new_grade = st.text_input("Grade (A-F)", s[3])
+            new_marks = st.text_input("Marks (0-100)", s[4])
+
+            submitted = st.form_submit_button("Update Student")
+            if submitted:
+                valid, msg = validate_student(s[0], new_name, new_age, new_grade, new_marks)
+                if valid:
+                    update_student(s[0], [s[0], new_name, new_age, new_grade.upper(), new_marks])
+                    st.session_state.pop("student_to_edit")  # Clear after update
+                    st.success(f"✅ Student '{new_name}' updated successfully!")
+                else:
+                    st.error(msg)
 
 # ---- REMOVE STUDENT ----
 elif choice == "Remove Student":

@@ -1,2 +1,2 @@
 23, Kelash, 119, A, 100
-11, Huzaifa, 15, A, 97
+11, Huzaifa, 15, A, 50

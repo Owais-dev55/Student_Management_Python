@@ -118,30 +118,62 @@ def update_student(student_id):
     if not student_id.isdigit():
         print("Invalid student ID! It should be a number.")
         return
-    
-    print("Updating student with ID:", student_id)
-    f = open("students.txt","r")
-    lines = f.readlines()
-    if len(lines) == 0:
-        print("No students found.")
-        f.close()
-        return
-    found = False
-    for i, line in enumerate(lines):
-        if line.startswith(f"{student_id},"):
-            print("Enter new student details:")
-            new_student_id, name, age, grade, marks = validate_input()
-            updated_line = f"{new_student_id}, {name}, {age}, {grade}, {marks}\n"
-            lines[i] = updated_line
-            found = True
-            break
 
-    if found:
-        with open("students.txt", "w") as f:
-            f.writelines(lines)
-        print("Student updated successfully!")
-    else:
-        print("Student ID not found.")
+    print("Updating student with ID:", student_id)
+
+    try:
+        with open("students.txt", "r") as f:
+            lines = f.readlines()
+
+        if len(lines) == 0:
+            print("No students found.")
+            return
+
+        found = False
+        for i, line in enumerate(lines):
+            if line.startswith(f"{student_id},"):
+                print("Enter new student details (ID cannot be changed):")
+                _, name, age, grade, marks = validate_input_without_id()
+                updated_line = f"{student_id}, {name}, {age}, {grade}, {marks}\n"
+                lines[i] = updated_line
+                found = True
+                break
+
+        if found:
+            with open("students.txt", "w") as f:
+                f.writelines(lines)
+            print("Student updated successfully!")
+        else:
+            print("Student ID not found.")
+
+    except FileNotFoundError:
+        print("File not found! Please add a student first.")
+def validate_input_without_id():
+    while True:
+        name = input("Enter student name: ")
+        if len(name.strip()) >= 3 and name.replace(" ", "").isalpha():
+            break
+        print("Name must be at least 3 letters and contain only alphabets.")
+
+    while True:
+        age = input("Enter student age: ")
+        if age.isdigit() and 0 < int(age) < 120:
+            break
+        print("Age must be a positive number less than 120.")
+
+    while True:
+        grade = input("Enter student grade (A–F): ").upper()
+        if grade in ["A", "B", "C", "D", "E", "F"]:
+            break
+        print("Grade must be between A and F.")
+
+    while True:
+        marks = input("Enter student marks (0–100): ")
+        if marks.isdigit() and 0 <= int(marks) <= 100:
+            break
+        print("Marks must be between 0 and 100.")
+
+    return None, name, age, grade, marks
 
 
 def analyze_data():
