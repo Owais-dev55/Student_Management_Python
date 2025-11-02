@@ -1,58 +1,51 @@
 import streamlit as st
+import pandas as pd
+import plotly.express as px
+import os
 
 # ---------------- Helper Functions ---------------- #
 
+DATA_FILE = "students.txt"
+
 def load_students():
     students = []
-    try:
-        with open("students.txt", "r") as f:
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "r") as f:
             for line in f.readlines():
                 parts = line.strip().split(",")
                 if len(parts) == 5:
                     students.append([p.strip() for p in parts])
-    except FileNotFoundError:
-        pass
     return students
 
 def save_students(students):
-    with open("students.txt", "w") as f:
+    with open(DATA_FILE, "w") as f:
         for s in students:
             f.write(", ".join(s) + "\n")
 
 def validate_student(student_id, name, age, grade, marks):
-    if not student_id.isdigit():
-        st.error("ID must be a number.")
-        return False
-    if len(name.strip()) < 3 or not name.replace(" ", "").isalpha():
-        st.error("Name must be at least 3 letters and contain only alphabets.")
-        return False
-    if not age.isdigit() or not (0 < int(age) < 120):
-        st.error("Age must be a positive number less than 120.")
-        return False
-    if grade.upper() not in ["A", "B", "C", "D", "E", "F"]:
-        st.error("Grade must be between A and F.")
-        return False
-    if not marks.isdigit() or not (0 <= int(marks) <= 100):
-        st.error("Marks must be between 0 and 100.")
-        return False
-    return True
+    if not student_id.isdigit(): return False, "ID must be a number."
+    if len(name.strip()) < 3 or not name.replace(" ","").isalpha(): return False, "Name must be 3+ letters."
+    if not age.isdigit() or not (0 < int(age) < 120): return False, "Age must be 0-120."
+    if grade.upper() not in ["A","B","C","D","E","F"]: return False, "Grade A-F only."
+    if not marks.isdigit() or not (0 <= int(marks) <= 100): return False, "Marks 0-100."
+    return True, ""
 
-def add_student_file(student_id, name, age, grade, marks):
+def add_student(student_id, name, age, grade, marks):
     students = load_students()
     students.append([student_id, name, age, grade.upper(), marks])
     save_students(students)
-    st.success(f"Student '{name}' added successfully!")
+    st.success(f"✅ Student '{name}' added!")
 
-def remove_student_file(student_id):
+def remove_student(student_id):
     students = load_students()
     new_students = [s for s in students if s[0] != student_id]
     if len(new_students) == len(students):
-        st.error("Student ID not found.")
-        return
-    save_students(new_students)
-    st.success("Student removed successfully!")
+        st.error("❌ Student ID not found.")
+    else:
+        save_students(new_students)
+        st.success(f"✅ Student ID {student_id} removed!")
 
-def update_student_file(student_id, new_student):
+def update_student(student_id, new_student):
     students = load_students()
     found = False
     for i, s in enumerate(students):
@@ -60,46 +53,60 @@ def update_student_file(student_id, new_student):
             students[i] = new_student
             found = True
             break
-    if not found:
-        st.error("Student ID not found.")
-        return
-    save_students(students)
-    st.success("Student updated successfully!")
+    if found:
+        save_students(students)
+        st.success(f"✅ Student ID {student_id} updated!")
+    else:
+        st.error("❌ Student ID not found.")
 
-def search_students_file(search_value, search_by="id"):
+def search_students(value, by="id"):
     students = load_students()
     results = []
-    search_value = search_value.lower()
     for s in students:
-        if (search_by=="id" and s[0]==search_value) or (search_by=="name" and search_value in s[1].lower()):
+        if by=="id" and s[0]==value:
+            results.append(s)
+        elif by=="name" and value.lower() in s[1].lower():
             results.append(s)
     return results
 
-def analyze_data_file():
+def analyze_data():
     students = load_students()
     if not students:
         st.info("No students found.")
         return
-    marks_list = [int(s[4]) for s in students]
-    average_marks = sum(marks_list)/len(marks_list)
-    highest_marks = max(marks_list)
-    lowest_marks = min(marks_list)
-    top_performer = [s[1] for s in students if int(s[4])==highest_marks][0]
-    below_avg = len([m for m in marks_list if m<average_marks])
 
-    st.write(f"**Average Marks:** {average_marks:.1f}")
-    st.write(f"**Top Performer:** {top_performer} ({highest_marks})")
-    st.write(f"**Students Below Average:** {below_avg}")
-    st.write(f"**Highest Marks:** {highest_marks} | **Lowest Marks:** {lowest_marks}")
+    df = pd.DataFrame(students, columns=["ID","Name","Age","Grade","Marks"])
+    df["Marks"] = df["Marks"].astype(int)
+    avg_marks = df["Marks"].mean()
+    top_student = df.loc[df["Marks"].idxmax()]["Name"]
+    below_avg = len(df[df["Marks"] < avg_marks])
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Average Marks", f"{avg_marks:.1f}")
+    col2.metric("Top Performer", top_student)
+    col3.metric("Below Average", below_avg)
+
+    # Marks Bar Chart
+    st.subheader("Marks Distribution")
+    fig = px.bar(df, x="Name", y="Marks", color="Grade", text="Marks", color_discrete_sequence=px.colors.qualitative.Bold)
+    st.plotly_chart(fig, use_container_width=True)
+
+    # Grade Pie Chart
+    st.subheader("Grades Distribution")
+    grade_counts = df["Grade"].value_counts().reset_index()
+    grade_counts.columns = ["Grade","Count"]
+    fig2 = px.pie(grade_counts, names="Grade", values="Count", color="Grade", color_discrete_sequence=px.colors.qualitative.Set3)
+    st.plotly_chart(fig2, use_container_width=True)
 
 # ---------------- Streamlit App ---------------- #
 
-st.title("Smart Student Record System")
+st.set_page_config(page_title="Smart Student System", layout="wide")
+st.title("🎓 Smart Student Record System")
 
 menu = ["Add Student", "View Students", "Search Student", "Update Student", "Remove Student", "Analyze Data"]
-choice = st.sidebar.radio("Menu", menu)  # horizontal=True if you want
+choice = st.sidebar.radio("Menu", menu)
 
-# ---- Add Student ----
+# ---- ADD STUDENT ----
 if choice == "Add Student":
     st.subheader("Add New Student")
     with st.form("add_form"):
@@ -110,37 +117,47 @@ if choice == "Add Student":
         marks = st.text_input("Marks (0-100)")
         submitted = st.form_submit_button("Add Student")
         if submitted:
-            if validate_student(student_id, name, age, grade, marks):
-                add_student_file(student_id, name, age, grade, marks)
+            valid, msg = validate_student(student_id, name, age, grade, marks)
+            if valid:
+                add_student(student_id, name, age, grade, marks)
+            else:
+                st.error(msg)
 
-# ---- View Students ----
+# ---- VIEW STUDENTS ----
 elif choice == "View Students":
     st.subheader("All Students")
     students = load_students()
     if students:
-        st.table(students)
+        df = pd.DataFrame(students, columns=["ID","Name","Age","Grade","Marks"])
+        for _, s in df.iterrows():
+            color = "green" if int(s["Marks"])>=80 else ("orange" if int(s["Marks"])>=50 else "red")
+            st.markdown(f"**{s['Name']}** | ID: {s['ID']} | Grade: {s['Grade']} | Marks: {s['Marks']}")
+            st.progress(int(s["Marks"]))
+            st.markdown("---")
     else:
         st.info("No students found.")
 
-# ---- Search Student ----
+# ---- SEARCH STUDENT ----
 elif choice == "Search Student":
     st.subheader("Search Student")
-    search_by = st.radio("Search by", ["ID", "Name"])
+    search_by = st.radio("Search by", ["ID","Name"])
     search_value = st.text_input("Enter search value")
     if st.button("Search"):
         if search_value.strip():
-            results = search_students_file(search_value, search_by.lower())
+            results = search_students(search_value, search_by.lower())
             if results:
-                st.table(results)
+                for s in results:
+                    st.success(f"{s[1]} | ID: {s[0]} | Grade: {s[3]} | Marks: {s[4]}")
+                    st.progress(int(s[4]))
             else:
                 st.info("No matching students found.")
 
-# ---- Update Student ----
+# ---- UPDATE STUDENT ----
 elif choice == "Update Student":
     st.subheader("Update Student")
     student_id = st.text_input("Enter ID of student to update")
     if st.button("Load Student"):
-        students = search_students_file(student_id, "id")
+        students = search_students(student_id, "id")
         if students:
             s = students[0]
             st.write("Updating student:", s)
@@ -152,20 +169,22 @@ elif choice == "Update Student":
                 new_marks = st.text_input("Marks", s[4])
                 submitted = st.form_submit_button("Update Student")
                 if submitted:
-                    if validate_student(new_id, new_name, new_age, new_grade, new_marks):
-                        update_student_file(student_id, [new_id, new_name, new_age, new_grade.upper(), new_marks])
+                    valid, msg = validate_student(new_id, new_name, new_age, new_grade, new_marks)
+                    if valid:
+                        update_student(student_id, [new_id, new_name, new_age, new_grade, new_marks])
+                    else:
+                        st.error(msg)
         else:
             st.error("Student ID not found.")
 
-# ---- Remove Student ----
+# ---- REMOVE STUDENT ----
 elif choice == "Remove Student":
     st.subheader("Remove Student")
     student_id = st.text_input("Enter Student ID to remove")
     if st.button("Remove"):
         if student_id.strip():
-            remove_student_file(student_id)
+            remove_student(student_id)
 
-# ---- Analyze Data ----
+# ---- ANALYZE DATA ----
 elif choice == "Analyze Data":
-    st.subheader("Student Data Analysis")
-    analyze_data_file()
+    analyze_data()
